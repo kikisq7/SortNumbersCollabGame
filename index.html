@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sorting Numbers</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      background: #f1f5f9;
+    }
+    #root { height: 100%; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      18%       { transform: translateX(-9px) rotate(-1deg); }
+      36%       { transform: translateX(9px)  rotate(1deg); }
+      54%       { transform: translateX(-5px); }
+      72%       { transform: translateX(5px); }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(28px); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+    @keyframes flashGreen {
+      0%,100% { opacity: 1; }
+      50%     { opacity: 0.4; }
+    }
+    @keyframes popIn {
+      0%   { transform: scale(0.6); opacity: 0; }
+      70%  { transform: scale(1.15); }
+      100% { transform: scale(1);   opacity: 1; }
+    }
+
+    .slide-up  { animation: slideUp  0.35s cubic-bezier(0.34,1.56,0.64,1) both; }
+    .pop-in    { animation: popIn    0.4s  cubic-bezier(0.34,1.56,0.64,1) both; }
+
+    input[type=range] {
+      width: 100%; height: 6px; cursor: pointer;
+      -webkit-appearance: none; appearance: none;
+      background: #e2e8f0; border-radius: 9999px; outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--thumb-color, #3b82f6);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+    }
+
+    button { font-family: inherit; }
+
+    /* Scrollbar for history strip */
+    .history-strip::-webkit-scrollbar { height: 3px; }
+    .history-strip::-webkit-scrollbar-track { background: transparent; }
+    .history-strip::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+  const { useState, useEffect, useRef, useCallback } = React;
+
+  /* ── Palette ──────────────────────────────────────────────────── */
+  const COLORS = [
+    { main: '#3b82f6', pastel: '#dbeafe', dark: '#1e40af', label: 'Blue'   },
+    { main: '#f43f5e', pastel: '#ffe4e6', dark: '#be123c', label: 'Pink'   },
+    { main: '#10b981', pastel: '#d1fae5', dark: '#065f46', label: 'Green'  },
+    { main: '#f59e0b', pastel: '#fef9c3', dark: '#92400e', label: 'Amber'  },
+    { main: '#8b5cf6', pastel: '#ede9fe', dark: '#5b21b6', label: 'Purple' },
+    { main: '#06b6d4', pastel: '#cffafe', dark: '#155e75', label: 'Cyan'   },
+  ];
+
+  /* ── Utilities ────────────────────────────────────────────────── */
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function generateGame(n, p, m) {
+    const pool = shuffle(Array.from({ length: n }, (_, i) => i + 1));
+    const players = Array.from({ length: p }, (_, i) => ({
+      id: i + 1,
+      numbers: pool.slice(i * m, (i + 1) * m).sort((a, b) => a - b),
+      played: 0,
+    }));
+    return { players, lastPlayed: 0, count: 0 };
+  }
+
+  /* ── PlayerCard ───────────────────────────────────────────────── */
+  function PlayerCard({ player, color, onPlay, shake, flash }) {
+    const done = player.played >= player.numbers.length;
+
+    return (
+      <div style={{
+        display: 'flex', flexDirection: 'column',
+        borderRadius: '1rem', overflow: 'hidden',
+        border: `2px solid ${color.main}`,
+        background: '#fff',
+        boxShadow: '0 2px 10px rgba(0,0,0,0.09)',
+        animation: shake ? 'shake 0.5s ease' : 'none',
+      }}>
+
+        {/* Header */}
+        <div style={{
+          background: flash ? '#10b981' : color.main,
+          padding: '0.45rem 0.75rem',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          transition: 'background 0.3s',
+        }}>
+          <span style={{ color: '#fff', fontWeight: 800, fontSize: '0.8rem', letterSpacing: '0.07em' }}>
+            PLAYER {player.id}
+          </span>
+          {done && (
+            <span style={{
+              color: 'rgba(255,255,255,0.9)', fontSize: '0.7rem',
+              background: 'rgba(255,255,255,0.22)', padding: '0.1rem 0.45rem', borderRadius: '999px',
+            }}>
+              Done ✓
+            </span>
+          )}
+        </div>
+
+        {/* Numbers */}
+        <div style={{
+          flex: 1,
+          display: 'flex', flexWrap: 'wrap',
+          alignItems: 'center', justifyContent: 'center',
+          gap: '0.35rem', padding: '0.65rem 0.4rem',
+        }}>
+          {player.numbers.map((num, i) => {
+            const isPlayed = i < player.played;
+            const isNext   = i === player.played;
+            return (
+              <span key={i} style={{
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                width: '2.1rem', height: '2.1rem', borderRadius: '50%',
+                fontWeight: 800, fontSize: '0.82rem',
+                background: isPlayed ? '#e2e8f0' : isNext ? color.main : color.pastel,
+                color:      isPlayed ? '#94a3b8' : isNext ? '#fff'      : color.dark,
+                textDecoration: isPlayed ? 'line-through' : 'none',
+                transition: 'all 0.25s',
+              }}>
+                {num}
+              </span>
+            );
+          })}
+        </div>
+
+        {/* Play Button */}
+        <button
+          onClick={() => !done && onPlay(player.id)}
+          style={{
+            background: done ? '#f1f5f9' : color.main,
+            color: done ? '#94a3b8' : '#fff',
+            border: 'none',
+            padding: '0.95rem 0',
+            fontWeight: 900,
+            fontSize: '1rem',
+            letterSpacing: '0.18em',
+            cursor: done ? 'default' : 'pointer',
+            transition: 'transform 0.1s, filter 0.1s',
+            userSelect: 'none',
+          }}
+          onPointerDown={e => { if (!done) e.currentTarget.style.transform = 'scale(0.94)'; }}
+          onPointerUp={e =>    { e.currentTarget.style.transform = 'scale(1)'; }}
+          onPointerLeave={e => { e.currentTarget.style.transform = 'scale(1)'; }}
+        >
+          {done ? '✓  DONE' : 'PLAY'}
+        </button>
+      </div>
+    );
+  }
+
+  /* ── HistoryStrip ─────────────────────────────────────────────── */
+  function HistoryStrip({ game }) {
+    const ref = useRef(null);
+
+    useEffect(() => {
+      if (ref.current) ref.current.scrollLeft = ref.current.scrollWidth;
+    }, [game.count]);
+
+    const played = game.players
+      .flatMap((p, pi) =>
+        p.numbers.slice(0, p.played).map((num, ni) => ({
+          num, key: `${p.id}-${ni}`, color: COLORS[pi % COLORS.length],
+        }))
+      )
+      .sort((a, b) => a.num - b.num);
+
+    return (
+      <div
+        ref={ref}
+        className="history-strip"
+        style={{
+          background: '#fff',
+          borderBottom: '1px solid #e2e8f0',
+          padding: '0.4rem 0.75rem',
+          flexShrink: 0,
+          overflowX: 'auto',
+          whiteSpace: 'nowrap',
+          minHeight: '2.6rem',
+          display: 'flex', alignItems: 'center', gap: '0.3rem',
+        }}
+      >
+        {played.length === 0
+          ? <span style={{ color: '#94a3b8', fontSize: '0.75rem' }}>No numbers played yet — go!</span>
+          : played.map(item => (
+            <span key={item.key} style={{
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+              minWidth: '1.7rem', height: '1.7rem', borderRadius: '50%',
+              background: item.color.main, color: '#fff',
+              fontSize: '0.65rem', fontWeight: 700, padding: '0 0.2rem',
+            }}>
+              {item.num}
+            </span>
+          ))
+        }
+      </div>
+    );
+  }
+
+  /* ── Overlay ──────────────────────────────────────────────────── */
+  function Overlay({ children }) {
+    return (
+      <div style={{
+        position: 'fixed', inset: 0,
+        background: 'rgba(0,0,0,0.72)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: '1.5rem', zIndex: 200,
+      }}>
+        <div className="slide-up" style={{
+          background: '#fff', borderRadius: '1.25rem', padding: '2rem',
+          width: '100%', maxWidth: '360px', textAlign: 'center',
+        }}>
+          {children}
+        </div>
+      </div>
+    );
+  }
+
+  /* ── GameScreen ───────────────────────────────────────────────── */
+  function GameScreen({ config, onBack }) {
+    const total = config.p * config.m;
+    const [game,       setGame]       = useState(() => generateGame(config.n, config.p, config.m));
+    const [failInfo,   setFailInfo]   = useState(null);
+    const [shakeId,    setShakeId]    = useState(null);
+    const [flashId,    setFlashId]    = useState(null);
+    const [countdown,  setCountdown]  = useState(3);
+
+    const isWon = game.count === total;
+
+    const restart = useCallback(() => {
+      setGame(generateGame(config.n, config.p, config.m));
+      setFailInfo(null);
+      setShakeId(null);
+      setFlashId(null);
+    }, [config]);
+
+    function handlePlay(playerId) {
+      if (failInfo || isWon) return;
+
+      const player = game.players.find(p => p.id === playerId);
+      if (!player || player.played >= player.numbers.length) return;
+
+      const num = player.numbers[player.played];
+
+      if (num > game.lastPlayed) {
+        // ✅ Correct
+        setGame(prev => ({
+          ...prev,
+          players: prev.players.map(p =>
+            p.id === playerId ? { ...p, played: p.played + 1 } : p
+          ),
+          lastPlayed: num,
+          count: prev.count + 1,
+        }));
+        setFlashId(playerId);
+        setTimeout(() => setFlashId(null), 450);
+      } else {
+        // ❌ Wrong
+        setShakeId(playerId);
+        setTimeout(() => setShakeId(null), 550);
+        setFailInfo({ playerId, num, lastPlayed: game.lastPlayed });
+      }
+    }
+
+    // Auto-restart countdown on fail
+    useEffect(() => {
+      if (!failInfo) return;
+      setCountdown(3);
+      let secs = 3;
+      const id = setInterval(() => {
+        secs -= 1;
+        setCountdown(secs);
+        if (secs <= 0) {
+          clearInterval(id);
+          restart();
+        }
+      }, 1000);
+      return () => clearInterval(id);
+    }, [failInfo]); // eslint-disable-line
+
+    const progress = (game.count / total) * 100;
+
+    return (
+      <div style={{
+        display: 'flex', flexDirection: 'column',
+        height: '100%', maxWidth: '520px', margin: '0 auto',
+      }}>
+
+        {/* Status bar */}
+        <div style={{
+          background: '#0f172a', flexShrink: 0,
+          padding: '0.7rem 1rem',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        }}>
+          <div>
+            <div style={{ color: 'rgba(255,255,255,0.45)', fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.09em' }}>Last Played</div>
+            <div style={{ color: '#fff', fontWeight: 900, fontSize: '1.6rem', lineHeight: 1 }}>
+              {game.lastPlayed === 0 ? '—' : game.lastPlayed}
+            </div>
+          </div>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ color: 'rgba(255,255,255,0.45)', fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.09em' }}>Progress</div>
+            <div style={{ color: '#fff', fontWeight: 900, fontSize: '1.6rem', lineHeight: 1 }}>
+              {game.count}<span style={{ fontSize: '0.85rem', fontWeight: 500, opacity: 0.7 }}>/{total}</span>
+            </div>
+          </div>
+          <button
+            onClick={onBack}
+            style={{
+              background: 'rgba(255,255,255,0.13)', color: '#fff', border: 'none',
+              borderRadius: '0.5rem', padding: '0.45rem 0.75rem',
+              fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer',
+            }}
+          >
+            Setup
+          </button>
+        </div>
+
+        {/* Progress bar */}
+        <div style={{ height: '4px', background: '#e2e8f0', flexShrink: 0 }}>
+          <div style={{
+            height: '100%', background: '#10b981',
+            width: `${progress}%`, transition: 'width 0.3s ease',
+          }} />
+        </div>
+
+        {/* Play history */}
+        <HistoryStrip game={game} />
+
+        {/* Player grid */}
+        <div style={{
+          flex: 1, overflowY: 'auto',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, 1fr)',
+          gap: '0.65rem', padding: '0.65rem',
+        }}>
+          {game.players.map((player, i) => (
+            <PlayerCard
+              key={player.id}
+              player={player}
+              color={COLORS[i % COLORS.length]}
+              onPlay={handlePlay}
+              shake={shakeId === player.id}
+              flash={flashId === player.id}
+            />
+          ))}
+        </div>
+
+        {/* Fail overlay */}
+        {failInfo && (
+          <Overlay>
+            <div className="pop-in" style={{ fontSize: '3.5rem', marginBottom: '0.6rem' }}>❌</div>
+            <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#dc2626', marginBottom: '0.5rem' }}>
+              Wrong Order!
+            </div>
+            <p style={{ color: '#475569', margin: '0 0 0.3rem' }}>
+              <strong>Player {failInfo.playerId}</strong> played{' '}
+              <strong style={{ color: '#f43f5e', fontSize: '1.2em' }}>{failInfo.num}</strong>
+            </p>
+            <p style={{ color: '#475569', margin: '0 0 1.25rem' }}>
+              but last played was{' '}
+              <strong style={{ fontSize: '1.1em' }}>
+                {failInfo.lastPlayed === 0 ? 'nothing (first play!)' : failInfo.lastPlayed}
+              </strong>
+            </p>
+            <div style={{ color: '#94a3b8', fontSize: '0.9rem', marginBottom: '1rem' }}>
+              Restarting in <strong style={{ fontSize: '1.15em', color: '#64748b' }}>{countdown}</strong>s…
+            </div>
+            <button
+              onClick={restart}
+              style={{
+                width: '100%', padding: '0.8rem', borderRadius: '0.75rem',
+                background: '#3b82f6', color: '#fff', border: 'none',
+                fontWeight: 700, fontSize: '1rem', cursor: 'pointer',
+              }}
+            >
+              Restart Now
+            </button>
+          </Overlay>
+        )}
+
+        {/* Win overlay */}
+        {isWon && (
+          <Overlay>
+            <div className="pop-in" style={{ fontSize: '4rem', marginBottom: '0.6rem' }}>🎉</div>
+            <div style={{ fontSize: '1.7rem', fontWeight: 900, color: '#059669', marginBottom: '0.4rem' }}>
+              You Did It!
+            </div>
+            <p style={{ color: '#475569', margin: '0 0 1.5rem' }}>
+              All <strong>{total}</strong> numbers in perfect order!
+            </p>
+            <button
+              onClick={restart}
+              style={{
+                width: '100%', padding: '0.9rem', borderRadius: '0.75rem',
+                background: '#10b981', color: '#fff', border: 'none',
+                fontWeight: 800, fontSize: '1.05rem', cursor: 'pointer',
+                marginBottom: '0.55rem',
+              }}
+            >
+              Play Again
+            </button>
+            <button
+              onClick={onBack}
+              style={{
+                width: '100%', padding: '0.75rem', borderRadius: '0.75rem',
+                background: '#f1f5f9', color: '#475569', border: 'none',
+                fontWeight: 600, fontSize: '0.95rem', cursor: 'pointer',
+              }}
+            >
+              Change Settings
+            </button>
+          </Overlay>
+        )}
+      </div>
+    );
+  }
+
+  /* ── SetupScreen ──────────────────────────────────────────────── */
+  function Slider({ label, value, min, max, onChange, color }) {
+    return (
+      <div style={{ marginBottom: '1.3rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.45rem' }}>
+          <label style={{ fontSize: '0.8rem', fontWeight: 600, color: '#475569' }}>{label}</label>
+          <span style={{ fontSize: '1.5rem', fontWeight: 900, color, lineHeight: 1 }}>{value}</span>
+        </div>
+        <input
+          type="range" min={min} max={max} value={value}
+          onChange={e => onChange(+e.target.value)}
+          style={{ '--thumb-color': color }}
+        />
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+          <span>{min}</span><span>{max}</span>
+        </div>
+      </div>
+    );
+  }
+
+  function SetupScreen({ onStart }) {
+    const [n, setN] = useState(100);
+    const [p, setP] = useState(4);
+    const [m, setM] = useState(3);
+    const valid = p * m <= n && n >= 2;
+
+    return (
+      <div style={{
+        minHeight: '100%',
+        display: 'flex', flexDirection: 'column',
+        alignItems: 'center', justifyContent: 'center',
+        padding: '2rem 1.25rem',
+        background: 'linear-gradient(160deg, #f1f5f9 0%, #e0e7ff 100%)',
+      }}>
+
+        {/* Logo */}
+        <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
+          <div style={{ fontSize: '2.75rem', fontWeight: 900, letterSpacing: '-0.02em', color: '#0f172a' }}>
+            Num<span style={{ color: '#3b82f6' }}>Order</span>
+          </div>
+          <div style={{ color: '#64748b', fontSize: '0.88rem', marginTop: '0.3rem' }}>
+            Look at your numbers and collaboratively sort them wihtout seeing the other players' numbers.
+          </div>
+        </div>
+
+        {/* Settings card */}
+        <div style={{
+          width: '100%', maxWidth: '360px',
+          backgrousd: '#fff', borderRadius: '1.25rem', padding: '1.5rem',
+          boxShadow: '0 4px 24px rgba(0,0,0,0.08)',
+          marginBottom: '1rem',
+        }}>
+          <div style={{ fontWeight: 700, color: '#1e293b', marginBottom: '1.3rem', fontSize: '1rem' }}>
+            Game Settings
+          </div>
+
+          <Slider label="Number range (1 to n)" value={n} min={10} max={500} onChange={setN} color="#3b82f6" />
+          <Slider label="Players"                value={p} min={2}  max={6}   onChange={setP} color="#f43f5e" />
+          <Slider label="Numbers per player"     value={m} min={1}  max={15}  onChange={setM} color="#10b981" />
+
+          {/* Summary */}
+          <div style={{
+            background: '#f8fafc', borderRadius: '0.75rem',
+            padding: '0.7rem 1rem', marginBottom: '1.1rem',
+            fontSize: '0.83rem', color: '#475569', lineHeight: 1.6,
+          }}>
+            <strong style={{ color: '#1e293b' }}>{p}</strong> players ·{' '}
+            <strong style={{ color: '#1e293b' }}>{m}</strong> numbers each ·{' '}
+            <strong style={{ color: '#1e293b' }}>{p * m}</strong> total drawn from{' '}
+            <strong style={{ color: '#1e293b' }}>1–{n}</strong>
+            {!valid && (
+              <div style={{ color: '#ef4444', marginTop: '0.35rem', fontSize: '0.78rem' }}>
+                ⚠ Too many cards for this range! Increase n or reduce players/numbers.
+              </div>
+            )}
+          </div>
+
+          <button
+            onClick={() => valid && onStart({ n, p, m })}
+            style={{
+              width: '100%', padding: '1rem', borderRadius: '0.875rem',
+              background: valid ? '#3b82f6' : '#cbd5e1',
+              color: '#fff', border: 'none',
+              fontWeight: 900, fontSize: '1.05rem', letterSpacing: '0.05em',
+              cursor: valid ? 'pointer' : 'not-allowed',
+              transition: 'background 0.2s, transform 0.1s',
+            }}
+            onPointerDown={e => { if (valid) e.currentTarget.style.transform = 'scale(0.97)'; }}
+            onPointerUp={e =>    { e.currentTarget.style.transform = 'scale(1)'; }}
+            onPointerLeave={e => { e.currentTarget.style.transform = 'scale(1)'; }}
+          >
+            START GAME
+          </button>
+        </div>
+
+        {/* How to play */}
+        <div style={{
+          width: '100%', maxWidth: '360px',
+          background: 'rgba(255,255,255,0.75)', borderRadius: '1rem',
+          padding: '1rem 1.2rem',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+        }}>
+        </div>
+      </div>
+    );
+  }
+
+  /* ── App ──────────────────────────────────────────────────────── */
+  function App() {
+    const [config, setConfig] = useState(null);
+    if (!config) return <SetupScreen onStart={setConfig} />;
+    return <GameScreen config={config} onBack={() => setConfig(null)} />;
+  }
+
+  ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
