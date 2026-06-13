@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>NumOrder</title>
+  <title>SortNums</title>
   <script src="/socket.io/socket.io.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
@@ -179,8 +179,7 @@
               padding:2rem 1.25rem;background:linear-gradient(160deg,#f1f5f9 0%,#e0e7ff 100%);">
 
     <div style="text-align:center;margin-bottom:2.5rem;">
-      <div class="logo">Num<span>Order</span></div>
-      <div class="subtitle">Collaborative number sorting game</div>
+      <div class="logo">Sort<span>Nums</span></div>
     </div>
 
     <div class="card" style="width:100%;max-width:360px;display:flex;flex-direction:column;gap:0.75rem;">
@@ -200,14 +199,6 @@
       <div id="join-error" style="color:#ef4444;font-size:0.8rem;display:none;"></div>
     </div>
 
-    <div class="card card-sm" style="width:100%;max-width:360px;margin-top:1rem;">
-      <div style="font-weight:700;font-size:0.82rem;color:#1e293b;margin-bottom:0.4rem;">How to Play</div>
-      <div style="font-size:0.79rem;color:#64748b;line-height:1.65;">
-        A host creates a room and shares a unique link with each player.
-        Every player sees only their own sorted numbers. Press <strong style="color:#3b82f6;">PLAY</strong>
-        in the globally correct ascending order — coordinate with your team! One wrong press and the whole game restarts. 🤝
-      </div>
-    </div>
   </div>
 </section>
 
@@ -219,7 +210,7 @@
               padding:2rem 1.25rem;background:linear-gradient(160deg,#f1f5f9 0%,#e0e7ff 100%);">
 
     <div style="text-align:center;margin-bottom:1.5rem;">
-      <div class="logo">Num<span>Order</span></div>
+      <div class="logo">Sort<span>Nums</span></div>
     </div>
 
     <div class="card" style="width:100%;max-width:360px;">
@@ -285,13 +276,6 @@
         <span id="lobby-conn-count" style="font-size:0.8rem;font-weight:500;color:#64748b;margin-left:0.5rem;"></span>
       </div>
       <div id="lobby-player-list"></div>
-    </div>
-
-    <div class="card" style="width:100%;background:#fef9c3;border:1px solid #fde047;">
-      <div style="font-size:0.82rem;color:#713f12;line-height:1.6;">
-        <strong>Instructions for players:</strong> Open your unique link on your own phone.
-        Everyone sees only their own numbers. The host presses "Start" when all are ready!
-      </div>
     </div>
 
     <div style="width:100%;display:flex;flex-direction:column;gap:0.5rem;">
@@ -1004,7 +988,7 @@ function joinByCode() {
 <section id="view-join-pick" class="view">
   <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
               padding:2rem 1.25rem;background:linear-gradient(160deg,#f1f5f9 0%,#e0e7ff 100%);">
-    <div class="logo" style="text-align:center;margin-bottom:1.75rem;">Num<span>Order</span></div>
+    <div class="logo" style="text-align:center;margin-bottom:1.75rem;">Sort<span>Nums</span></div>
     <div class="card" style="width:100%;max-width:340px;">
       <div class="section-title">Joining Room <span id="join-pick-code" style="color:#3b82f6;letter-spacing:0.1em;"></span></div>
       <div style="font-size:0.85rem;color:#64748b;margin-bottom:1.1rem;">Which player are you?</div>
